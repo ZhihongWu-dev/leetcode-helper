@@ -1,0 +1,14 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { width: 340px; margin: 0; }
+main { padding: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { font-size: 18px; margin: 0; }
+.badge { font-size: 11px; padding: 3px 7px; border-radius: 999px; background: #6663; }
+button { width: 100%; margin-top: 9px; padding: 10px; border: 1px solid #8886; border-radius: 8px; cursor: pointer; }
+button.primary { background: #2563eb; color: white; border-color: #2563eb; }
+button:disabled { opacity: .5; cursor: default; }
+#summary, .hint { line-height: 1.45; color: #777; }
+#result { margin-top: 12px; padding: 10px; border-radius: 8px; background: #8882; white-space: pre-wrap; line-height: 1.45; max-height: 260px; overflow: auto; }
+.ok { color: #16a34a; }
+.error { color: #dc2626; }
+code { font-size: 11px; }

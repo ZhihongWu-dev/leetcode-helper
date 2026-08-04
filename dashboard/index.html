@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>LeetCode Helper · 我的收藏</title>
+    <link rel="stylesheet" href="/dashboard/app.css">
+    <link rel="stylesheet" href="/dashboard/recap.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><span class="mark">⌁</span><strong>LeetCode Helper</strong><span>我的收藏</span></div>
+      <div id="service" class="service"><i></i>正在连接</div>
+    </header>
+    <main class="layout">
+      <aside class="sidebar">
+        <div class="headline">
+          <span class="eyebrow">你的算法收藏夹</span>
+          <h1>收藏题目</h1>
+          <p>回到做过的题，快速找回当时的思路和卡点。</p>
+        </div>
+        <div class="stats">
+          <div><b id="problem-count">0</b><span>收藏</span></div>
+          <div><b id="snapshot-count">0</b><span>学习记录</span></div>
+          <div><b id="due-count">0</b><span>待复习</span></div>
+        </div>
+        <label class="search"><span>⌕</span><input id="search" placeholder="搜索题目、平台或语言"></label>
+        <nav id="problem-list" class="problem-list"><div class="empty">正在读取本地题库…</div></nav>
+      </aside>
+      <section id="detail" class="detail">
+        <div class="welcome">
+          <span class="welcome-icon">{ }</span>
+          <h2>选择一道收藏题目</h2>
+          <p>先看本题回顾，再继续练习或返回原题。</p>
+        </div>
+      </section>
+    </main>
+    <script src="/dashboard/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,17 @@
+.recap-card {
+  margin-bottom: 22px;
+  padding: 20px;
+  background: linear-gradient(135deg, #fff 0%, #fffaf0 100%);
+  border: 1px solid #f0dfbf;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(38, 38, 38, .05);
+}
+
+.recap-head h3 { margin: 5px 0 0; font-size: 17px; }
+.recap-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0; }
+.recap-facts div { display: flex; flex-direction: column; padding: 12px; border: 1px solid #eee; border-radius: 9px; background: #fff; }
+.recap-facts b { font-size: 16px; }
+.recap-facts span { margin-top: 3px; color: var(--muted); font-size: 11px; }
+.recap-text { white-space: pre-wrap; color: #3b3b3b; font-size: 13px; line-height: 1.75; }
+
+@media (max-width: 820px) { .recap-facts { grid-template-columns: 1fr; } }

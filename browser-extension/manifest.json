@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "LeetCode Helper",
+  "version": "0.7.0",
+  "description": "收藏 LeetCode 和牛客题目，并使用本地 DeepSeek 学习助手进行复习。",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": [
+    "http://127.0.0.1:8765/*",
+    "https://leetcode.com/*",
+    "https://leetcode.cn/*",
+    "https://www.nowcoder.com/*"
+  ],
+  "action": {
+    "default_title": "LeetCode Helper",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://leetcode.com/*",
+        "https://leetcode.cn/*",
+        "https://www.nowcoder.com/*"
+      ],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
