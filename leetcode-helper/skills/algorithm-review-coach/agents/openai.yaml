@@ -1,0 +1,5 @@
+﻿interface:
+  display_name: "算法错题教练"
+  short_description: "通过分级提示、错题复盘和间隔复习帮助你真正掌握算法题"
+  default_prompt: "帮我复盘一道算法题。先分析我的思路和卡点，不要直接给完整答案。"
+

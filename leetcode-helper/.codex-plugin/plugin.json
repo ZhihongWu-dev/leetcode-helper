@@ -1,0 +1,18 @@
+{
+  "name": "leetcode-helper",
+  "version": "0.1.0",
+  "description": "A guided algorithm practice, mistake review, and spaced-repetition coach.",
+  "author": {
+    "name": "Local developer"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "LeetCode 错题教练",
+    "shortDescription": "用分级提示、错题卡和间隔复习学习算法题。",
+    "longDescription": "在 LeetCode 或牛客刷题时提供逐级提示，复盘思维断点，生成结构化错题卡，并安排间隔复习。",
+    "developerName": "Local developer",
+    "category": "Productivity",
+    "capabilities": [],
+    "defaultPrompt": "帮我复盘一道算法题。先分析我的思路和卡点，不要直接给完整答案。"
+  }
+}

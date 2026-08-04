@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>LeetCode Helper</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>LeetCode Helper</h1>
+        <span id="connection" class="badge">检查服务…</span>
+      </header>
+      <p id="summary">打开 LeetCode 或牛客题目页，然后保存当前进度。</p>
+      <button id="save" class="primary">保存该题与当前代码</button>
+      <button id="analyze" disabled>判断我写到哪里了</button>
+      <section id="result" hidden></section>
+      <p class="hint">本地服务需保持运行：<code>python agent.py --serve</code></p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

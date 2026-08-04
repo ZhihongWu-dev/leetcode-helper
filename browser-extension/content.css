@@ -1,0 +1,52 @@
+#leetcode-helper-root { all: initial; position: fixed; right: 22px; bottom: 22px; z-index: 2147483647; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #182230; }
+#leetcode-helper-root * { box-sizing: border-box; }
+#leetcode-helper-root .lh-launch { width: 46px; height: 46px; border: 1px solid #e58f00; border-radius: 12px; background: #ffa116; color: #222; font-size: 24px; font-weight: 900; cursor: pointer; box-shadow: 0 8px 24px #0003; }
+#leetcode-helper-root .lh-launch:hover { background: #ffad33; transform: translateY(-1px); }
+#leetcode-helper-root .lh-panel { position: absolute; right: 0; bottom: 58px; width: min(720px, calc(100vw - 32px)); max-height: min(800px,90vh); overflow: auto; padding: 19px; border: 1px solid #e5e5e5; border-radius: 12px; background: #fff; color: #262626; box-shadow: 0 14px 38px #0003; }
+#leetcode-helper-root .lh-panel[hidden] { display: none; }
+#leetcode-helper-root header { display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
+#leetcode-helper-root .lh-close { border: 0; background: transparent; color: #667085; font-size: 24px; cursor: pointer; }
+#leetcode-helper-root .lh-service-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; padding: 8px 10px; border-radius: 7px; background: #f7f7f8; font-size: 12px; color: #737373; }
+#leetcode-helper-root .lh-dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: #f59e0b; }
+#leetcode-helper-root .lh-service-card.lh-online .lh-dot { background: #16a34a; }
+#leetcode-helper-root .lh-service-card.lh-offline .lh-dot { background: #dc2626; }
+#leetcode-helper-root .lh-recheck, #leetcode-helper-root .lh-copy-command { padding: 5px 8px; border: 1px solid #ddd; border-radius: 6px; background: #fff; color: #525252; cursor: pointer; font-size: 12px; }
+#leetcode-helper-root .lh-offline-help { margin-bottom: 12px; padding: 11px; border: 1px solid #fecaca; border-radius: 9px; background: #fff1f2; color: #991b1b; font-size: 12px; line-height: 1.45; }
+#leetcode-helper-root .lh-offline-help[hidden] { display: none; }
+#leetcode-helper-root .lh-offline-help p { margin: 5px 0; }
+#leetcode-helper-root .lh-offline-help code { font-family: ui-monospace, monospace; }
+#leetcode-helper-root .lh-problem-card, #leetcode-helper-root .lh-feedback { margin: 12px 0; padding: 12px; border: 1px solid #e5e5e5; border-radius: 8px; }
+#leetcode-helper-root .lh-eyebrow { display: block; margin-bottom: 5px; color: #a45e00; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+#leetcode-helper-root .lh-problem-title { display: block; font-size: 14px; line-height: 1.4; }
+#leetcode-helper-root .lh-problem-meta { margin-top: 6px; color: #64748b; font-size: 12px; line-height: 1.45; }
+#leetcode-helper-root .lh-warning, #leetcode-helper-root .lh-error { color: #dc2626; }
+#leetcode-helper-root .lh-actions { display: grid; gap: 7px; }
+#leetcode-helper-root .lh-actions button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 11px; border: 1px solid #e1e1e1; border-radius: 7px; background: #f7f7f8; color: #262626; cursor: pointer; text-align: left; }
+#leetcode-helper-root .lh-actions button b { font-size: 13px; }
+#leetcode-helper-root .lh-actions button span { color: #64748b; font-size: 11px; font-weight: 400; }
+#leetcode-helper-root .lh-actions button:hover:not(:disabled) { border-color: #ffa116; background: #fff9ed; }
+#leetcode-helper-root .lh-actions button:active:not(:disabled) { border-color: #e58f00; background: #fff2d6; }
+#leetcode-helper-root .lh-actions button:disabled { opacity: .55; cursor: default; }
+#leetcode-helper-root .lh-result { padding: 14px; border-radius: 7px; background: #f7f7f8; font-size: 13px; line-height: 1.68; max-height: 390px; overflow: auto; }
+#leetcode-helper-root .lh-result h1, #leetcode-helper-root .lh-result h2, #leetcode-helper-root .lh-result h3 { margin: 14px 0 7px; color: inherit; line-height: 1.35; }
+#leetcode-helper-root .lh-result h1 { font-size: 17px; } #leetcode-helper-root .lh-result h2 { font-size: 15px; } #leetcode-helper-root .lh-result h3 { font-size: 14px; }
+#leetcode-helper-root .lh-result p { margin: 7px 0; } #leetcode-helper-root .lh-result ul, #leetcode-helper-root .lh-result ol { margin: 7px 0; padding-left: 22px; }
+#leetcode-helper-root .lh-result li { margin: 4px 0; } #leetcode-helper-root .lh-result code { padding: 1px 4px; border-radius: 4px; background: #e8e8ea; font: 12px/1.5 ui-monospace,Consolas,monospace; }
+#leetcode-helper-root .lh-result pre { margin: 10px 0; padding: 12px; overflow: auto; border-radius: 7px; background: #202124; color: #f3f4f6; }
+#leetcode-helper-root .lh-result pre code { padding: 0; background: transparent; color: inherit; white-space: pre; }
+#leetcode-helper-root .lh-result blockquote { margin: 8px 0; padding: 2px 10px; border-left: 3px solid #ffa116; color: #666; }
+#leetcode-helper-root .lh-coach-title { display: flex; align-items: end; justify-content: space-between; margin: 8px 2px 2px; }
+#leetcode-helper-root .lh-coach-title small { color: #8a8a8a; font-size: 10px; }
+#leetcode-helper-root .lh-coach-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+#leetcode-helper-root .lh-coach-grid button { min-height: 66px; }
+#leetcode-helper-root .lh-coach-grid .lh-full-code { border-style: dashed; }
+#leetcode-helper-root .lh-library { width: 100%; padding: 9px 11px; border: 0; border-top: 1px solid #e5e5e5; background: transparent; color: #525252; cursor: pointer; text-align: left; font-size: 12px; font-weight: 700; }
+#leetcode-helper-root .lh-library span { float: right; color: #ffa116; }
+@media (prefers-color-scheme: dark) {
+  #leetcode-helper-root .lh-panel { background: #161b22; color: #f1f5f9; border-color: #30363d; }
+  #leetcode-helper-root .lh-service-card, #leetcode-helper-root .lh-problem-card, #leetcode-helper-root .lh-feedback, #leetcode-helper-root .lh-level-card { background: #212121; border-color: #3a3a3a; }
+  #leetcode-helper-root .lh-offline-help { background: #3b161b; border-color: #7f1d1d; color: #fecaca; }
+  #leetcode-helper-root .lh-actions button { background: #21262d; color: #f1f5f9; border-color: #444c56; }
+  #leetcode-helper-root .lh-result { background: #21262d; }
+  #leetcode-helper-root .lh-result code { background: #30363d; } #leetcode-helper-root .lh-result pre code { background: transparent; }
+}
