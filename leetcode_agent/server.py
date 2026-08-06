@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from .config import Settings
+from . import __version__
 from .database import Database
 from .deepseek import DeepSeekClient, DeepSeekError
 from .prompts import SYSTEM_PROMPT, problem_context
@@ -34,9 +35,12 @@ class AgentService:
             url=url,
             language=str(payload.get("language", "")),
             statement=str(payload.get("statement", "")),
+            statement_images=payload.get("statementImages") if isinstance(payload.get("statementImages"), list) else [],
             code=str(payload.get("code", "")),
             submission_status=str(payload.get("submissionStatus", "")),
         )
+        if not self.db.get_problem(problem_id).next_review:
+            self.db.schedule_first_review(problem_id)
         return {"problemId": problem_id, "snapshotId": snapshot_id, "message": "题目和当前代码已保存"}
 
     def analyze(self, problem_id: int) -> dict:
@@ -97,40 +101,74 @@ L3 可以给状态、不变量或关键转移；L4 可以给伪代码和完整�
         return {"problemId": problem_id, "hint": answer, "hintLevel": level, "model": self.settings.model}
 
     def coach(self, problem_id: int, module: str) -> dict:
+        completion_marker = "[回答完毕]"
         modules = {
-            "approach": ("思路讲解", "用 Markdown 完整解释建模、核心洞察、推理顺序、边界和复杂度；不要输出伪代码或完整代码。必须自然结束，不要省略后半部分。", 1600),
-            "key-code": ("关键代码点拨", "用 Markdown 展示关键代码片段，说明应该接在哪里以及为什么；不要给完整实现。必须完整回答并自然结束。", 1800),
-            "pseudocode": ("伪代码展示", "用 Markdown 给出完整的语言无关伪代码，标注边界处理与复杂度。必须完整回答并自然结束。", 2000),
-            "full-code": ("完整代码展示", "用户已明确请求完整代码。用 Markdown 给出当前语言的完整可提交实现，逐段解释复杂度和关键边界。不得省略代码或截断结尾。", 3000),
+            "approach": ("思路讲解", "用 Markdown 完整解释建模、核心洞察、推理顺序、边界和复杂度；不要输出伪代码或完整代码。正文控制在 800 个汉字以内，先保证结论完整，再精简措辞；必须自然结束。", 5000),
+            "key-code": ("关键代码点拨", "用 Markdown 展示必要的关键代码片段，说明应该接在哪里以及为什么；不要给完整实现。讲解控制在 700 个汉字以内，代码片段必须完整；必须自然结束。", 5000),
+            "pseudocode": ("伪代码展示", "用 Markdown 给出完整的语言无关伪代码，标注边界处理与复杂度。全部内容控制在 900 个汉字以内，伪代码不得省略任何步骤。禁止用 ```markdown 包裹整篇回答；伪代码本体必须且只能放在一个 ```text 代码块中，边界说明与复杂度写在代码块外；必须自然结束。", 5000),
+            "full-code": ("完整代码展示", "用户已明确请求完整代码。用 Markdown 给出当前语言的完整可提交实现，不得省略任何代码；代码后的解释控制在 700 个汉字以内，说明复杂度和关键边界；必须自然结束。", 6000),
         }
         if module not in modules:
             raise ValueError("未知的辅导模块")
         problem = self.db.get_problem(problem_id)
+        label, instruction, max_tokens = modules[module]
+        cache_version = "v4" if module == "pseudocode" else "v3"
+        cache_key = f"{cache_version}:{module}"
+        cached = self.db.get_coach_output(problem_id, cache_key)
+        if cached and len(cached.strip()) >= 80:
+            return {"problemId": problem_id, "module": module, "label": label, "content": cached, "model": self.settings.model, "cached": True}
         snapshot = self.db.latest_snapshot(problem_id)
         if not problem or not snapshot:
             raise ValueError("没有找到题目或代码记录")
         if not str(snapshot.get("code", "")).strip():
             raise ValueError("当前记录没有读取到代码，已停止辅导以避免误导")
-        label, instruction, max_tokens = modules[module]
         request = f"""用户选择了“{label}”模块。
 {instruction}
 
+无论如何都必须给出完整回答，不得停在半句话、未闭合的列表或未闭合的代码块处。
+确认内容完整结束后，最后单独输出一行：{completion_marker}
+
 当前代码：
 ```{snapshot['language']}
-{snapshot['code'][:7000]}
+{snapshot['code']}
 ```
 """
-        mode = f"coach-{module}"
+        mode = f"coach-{cache_version}-{module}"
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "system", "content": problem_context(problem, mode)},
             *self.db.conversation(problem_id, mode, limit=4),
             {"role": "user", "content": request},
         ]
+        def is_complete(text: str) -> bool:
+            if completion_marker not in text:
+                return False
+            candidate = text.split(completion_marker, 1)[0].rstrip()
+            return len(candidate) >= 80 and candidate.count("```") % 2 == 0 and candidate[-1] not in ",，、:：;；"
+
         answer = self.client.chat(messages, temperature=0.2, max_tokens=max_tokens)
+        for _ in range(2):
+            if is_complete(answer):
+                break
+            answer = answer.split(completion_marker, 1)[0].rstrip()
+            continuation = [
+                *messages,
+                {"role": "assistant", "content": answer},
+                {"role": "user", "content": f"上一段在完整结束前中断了。请严格从断点继续，不要重复已经写过的内容；补全所有未完成段落、列表和代码块，最后单独输出 {completion_marker}。"},
+            ]
+            answer += "\n" + self.client.chat(continuation, temperature=0.2, max_tokens=max_tokens)
+        if not is_complete(answer):
+            raise DeepSeekError("模型连续输出后仍未形成完整正文，本次结果未保存。请重新点击生成。")
+        answer = answer.split(completion_marker, 1)[0].rstrip()
+        if module == "pseudocode" and answer.lstrip().startswith("```markdown") and answer.rstrip().endswith("```"):
+            answer = answer.lstrip()[len("```markdown"):].lstrip("\r\n")
+            answer = answer.rsplit("```", 1)[0].rstrip()
+        if module == "pseudocode" and "```text" not in answer:
+            answer = answer.replace("```", "```text", 1)
+        self.db.save_coach_output(problem_id, cache_key, answer)
         self.db.add_message(problem_id, mode, "user", request)
         self.db.add_message(problem_id, mode, "assistant", answer)
-        return {"problemId": problem_id, "module": module, "label": label, "content": answer, "model": self.settings.model}
+        return {"problemId": problem_id, "module": module, "label": label, "content": answer, "model": self.settings.model, "cached": False}
 
     def recap(self, problem_id: int) -> dict:
         detail = self.db.problem_detail(problem_id)
@@ -140,6 +178,7 @@ L3 可以给状态、不变量或关键转移；L4 可以给伪代码和完整�
         latest_id = int(metrics.get("latest_snapshot_id") or 0)
         cached = self.db.get_cached_recap(problem_id, latest_id) if latest_id else None
         if cached:
+            cached = re.sub(r"(?:保存记录|代码快照)\s*\d+\s*(?:次|份)；?", "", cached)
             return {"problemId": problem_id, "metrics": metrics, "recap": cached, "cached": True}
         snapshots = detail["snapshots"]
         first_code = snapshots[-1]["code"] if snapshots else ""
@@ -148,15 +187,16 @@ L3 可以给状态、不变量或关键转移；L4 可以给伪代码和完整�
         known_statuses = [item["submission_status"] for item in metrics["statuses"]]
         factual = (
             f"可观测记录：约 {metrics['elapsed_minutes']} 分钟；"
-            f"保存记录 {metrics['record_count']} 次；"
             f"识别到提交 {metrics['submission_count']} 次；提交状态：{known_statuses or '未识别'}。"
         )
+        internal_evidence = f"后台保存节点数：{metrics['record_count']}（仅用于判断学习过程，不要在回顾中展示这个数字）。"
         prompt = f"""请为学习者生成一次简洁、诚实的算法题回顾。事实数字必须严格使用下方可观测记录；
-没有数据时明确写“未识别”，不要把保存次数当成提交次数。
+没有数据时明确写“未识别”，不要把代码快照数量当成提交次数。
 依次包含：主要卡点、可能原因、改进建议、下次注意点。不要重新讲完整答案。
 
 题目：{detail['problem']['title']}
 {factual}
+{internal_evidence}
 
 最初代码：
 ```
@@ -178,10 +218,24 @@ L3 可以给状态、不变量或关键转移；L4 可以给伪代码和完整�
             self.db.save_recap(problem_id, latest_id, recap_text)
         return {"problemId": problem_id, "metrics": metrics, "recap": recap_text, "cached": False}
 
+    def record_review(self, problem_id: int, payload: dict) -> dict:
+        if not self.db.get_problem(problem_id):
+            raise ValueError("题目不存在")
+        score = int(payload.get("score", -1))
+        hint_used = 1 if payload.get("hintUsed") else 0
+        notes = str(payload.get("notes", "")).strip()[:2000]
+        next_review = self.db.record_review(problem_id, score, hint_used, notes)
+        return {"problemId": problem_id, "nextReview": next_review}
+
+    def schedule_review(self, problem_id: int) -> dict:
+        if not self.db.get_problem(problem_id):
+            raise ValueError("题目不存在")
+        return {"problemId": problem_id, "nextReview": self.db.schedule_first_review(problem_id)}
+
 
 def make_handler(service: AgentService):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "LeetCodeHelper/0.2"
+        server_version = f"LeetCodeHelper/{__version__}"
 
         def _origin(self) -> str:
             origin = self.headers.get("Origin", "")
@@ -234,6 +288,7 @@ def make_handler(service: AgentService):
             elif path == "/api/health":
                 self._send(200, {
                     "ok": True,
+                    "version": __version__,
                     "model": service.settings.model,
                     "apiKeyConfigured": bool(service.settings.api_key),
                 })
@@ -261,6 +316,8 @@ def make_handler(service: AgentService):
                     hint_match = re.fullmatch(r"/api/problems/(\d+)/hint", path)
                     coach_match = re.fullmatch(r"/api/problems/(\d+)/coach", path)
                     recap_match = re.fullmatch(r"/api/problems/(\d+)/recap", path)
+                    review_match = re.fullmatch(r"/api/problems/(\d+)/review", path)
+                    schedule_review_match = re.fullmatch(r"/api/problems/(\d+)/review/schedule", path)
                     if analyze_match:
                         result = service.analyze(int(analyze_match.group(1)))
                     elif hint_match:
@@ -273,6 +330,10 @@ def make_handler(service: AgentService):
                         result = service.coach(int(coach_match.group(1)), str(payload.get("module", "")))
                     elif recap_match:
                         result = service.recap(int(recap_match.group(1)))
+                    elif review_match:
+                        result = service.record_review(int(review_match.group(1)), payload)
+                    elif schedule_review_match:
+                        result = service.schedule_review(int(schedule_review_match.group(1)))
                     else:
                         self._send(404, {"error": "Not found"})
                         return

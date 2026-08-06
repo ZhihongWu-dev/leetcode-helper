@@ -7,6 +7,17 @@ function firstText(selectors) {
   return "";
 }
 
+const EXPECTED_SERVICE_VERSION = chrome.runtime.getManifest().version;
+
+function statementImages(selectors) {
+  const container = selectors.map((selector) => document.querySelector(selector)).find(Boolean);
+  if (!container) return [];
+  return [...container.querySelectorAll("img")].map((image) => ({
+    src: image.currentSrc || image.src || "",
+    alt: image.alt?.trim() || "题目配图"
+  })).filter((image, index, all) => image.src && all.findIndex((item) => item.src === image.src) === index);
+}
+
 function readLeetCode() {
   const title = firstText([
     "[data-cy='question-title']",
@@ -18,6 +29,7 @@ function readLeetCode() {
     "[data-cy='question-content']",
     "div[class*='elfjS']"
   ]);
+  const images = statementImages(["[data-track-load='description_content']", "[data-cy='question-content']", "div[class*='elfjS']"]);
   let language = firstText([
     "button[id*='headlessui-listbox-button']",
     "button[class*='rounded'][class*='items-center']",
@@ -37,16 +49,17 @@ function readLeetCode() {
     "div[class*='text-green-s']",
     "div[class*='text-red-s']"
   ]);
-  return { platform: location.hostname === "leetcode.cn" ? "LeetCode CN" : "LeetCode", title, statement, language, submissionStatus };
+  return { platform: location.hostname === "leetcode.cn" ? "LeetCode CN" : "LeetCode", title, statement, statementImages: images, language, submissionStatus };
 }
 
 function readNowCoder() {
   const title = firstText([".question-title", ".subject-title", "h1", "h2"])
     || document.title.replace(/_牛客网.*/, "").trim();
   const statement = firstText([".question-main", ".subject-question", ".question-content", ".nc-post-content"]);
+  const images = statementImages([".question-main", ".subject-question", ".question-content", ".nc-post-content"]);
   const language = firstText([".language-select", ".select-value", "[class*='language']"]);
   const submissionStatus = firstText([".result-status", ".judge-result", "[class*='accepted']"]);
-  return { platform: "牛客", title, statement, language, submissionStatus };
+  return { platform: "牛客", title, statement, statementImages: images, language, submissionStatus };
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -73,7 +86,7 @@ function createHelperPanel() {
   const root = document.createElement("div");
   root.id = "leetcode-helper-root";
   root.innerHTML = `
-    <button class="lh-launch" title="打开 LeetCode Helper"><span>⚡</span></button>
+    <button class="lh-launch" title="打开 LeetCode Helper"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2 5 13.1h6.1L10.8 22 19 10.9h-6.1L13.2 2Z"/></svg></span></button>
     <aside class="lh-panel" hidden>
       <header><strong>LeetCode Helper</strong><button class="lh-close" aria-label="关闭">×</button></header>
       <section class="lh-service-card">
@@ -93,16 +106,14 @@ function createHelperPanel() {
       </section>
       <div class="lh-actions">
         <button data-action="save" class="lh-favorite"><b>☆ 收藏该题</b><span>记录题目、当前代码和学习过程</span></button>
-        <div class="lh-coach-title"><span class="lh-eyebrow">解题辅助</span><small>选择你现在需要的内容</small></div>
-        <div class="lh-coach-grid">
-          <button data-module="approach"><b>思路讲解</b><span>理解建模与推理顺序</span></button>
-          <button data-module="key-code"><b>关键代码点拨</b><span>只看最关键的实现片段</span></button>
-          <button data-module="pseudocode"><b>伪代码展示</b><span>梳理完整步骤和边界</span></button>
-          <button data-module="full-code" class="lh-full-code"><b>完整代码展示</b><span>明确查看可提交实现</span></button>
-        </div>
       </div>
-      <section class="lh-feedback">
-        <span class="lh-eyebrow">AI 教练反馈</span>
+      <section class="lh-coach-card">
+        <div class="lh-coach-tabs">
+          <button data-module="approach">思路讲解</button>
+          <button data-module="key-code">关键代码</button>
+          <button data-module="pseudocode">伪代码</button>
+          <button data-module="full-code">完整代码</button>
+        </div>
         <div class="lh-result">先确认上方已经识别当前题目和代码，然后按步骤操作。</div>
       </section>
       <button class="lh-library">打开我的收藏 <span>↗</span></button>
@@ -165,6 +176,9 @@ function createHelperPanel() {
   async function health() {
     try {
       const data = await callExtension({ type: "API_REQUEST", path: "/api/health", method: "GET" });
+      if (data.version !== EXPECTED_SERVICE_VERSION) {
+        throw new Error(`版本不一致：扩展 v${EXPECTED_SERVICE_VERSION}，后台 v${data.version || "未知"}。请重启后台服务。`);
+      }
       serviceOnline = true;
       status.textContent = data.apiKeyConfigured ? `后台已连接 · ${data.model}` : "后台已连接 · API Key 未配置";
       serviceCard.className = "lh-service-card lh-online";
@@ -250,8 +264,10 @@ function createHelperPanel() {
 
   root.querySelectorAll("[data-module]").forEach((button) => {
     button.addEventListener("click", async () => {
+      root.querySelectorAll("[data-module]").forEach((item) => item.classList.toggle("lh-active", item === button));
       setBusy(true);
-      show(`正在生成${button.querySelector("b").textContent}…`);
+      const moduleLabel = button.textContent.trim();
+      show(`正在生成${moduleLabel}…`);
       try {
         await captureWithCode();
         const data = await callExtension({
@@ -260,7 +276,8 @@ function createHelperPanel() {
           method: "POST",
           body: { module: button.dataset.module }
         });
-        showMarkdown(`## ${data.label}\n\n${data.content}`);
+        if (!data.content?.trim()) throw new Error("模型没有返回有效内容，本次结果未保存，请重新生成。");
+        showMarkdown(data.content);
       } catch (error) { show(error.message, true); }
       finally { setBusy(false); }
     });
