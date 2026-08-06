@@ -9,7 +9,7 @@
   </head>
   <body>
     <header class="topbar">
-      <div class="brand"><span class="mark">⌁</span><strong>LeetCode Helper</strong><span>我的收藏</span></div>
+      <div class="brand"><span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2 5 13.1h6.1L10.8 22 19 10.9h-6.1L13.2 2Z"/></svg></span><strong>LeetCode Helper</strong><span>我的收藏</span></div>
       <div id="service" class="service"><i></i>正在连接</div>
     </header>
     <main class="layout">
@@ -20,9 +20,8 @@
           <p>回到做过的题，快速找回当时的思路和卡点。</p>
         </div>
         <div class="stats">
-          <div><b id="problem-count">0</b><span>收藏</span></div>
-          <div><b id="snapshot-count">0</b><span>学习记录</span></div>
-          <div><b id="due-count">0</b><span>待复习</span></div>
+          <button data-list-mode="all" class="active"><b id="problem-count">0</b><span>全部收藏</span></button>
+          <button data-list-mode="due"><b id="due-count">0</b><span>今日待复习</span></button>
         </div>
         <label class="search"><span>⌕</span><input id="search" placeholder="搜索题目、平台或语言"></label>
         <nav id="problem-list" class="problem-list"><div class="empty">正在读取本地题库…</div></nav>
