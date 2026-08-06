@@ -36,6 +36,7 @@ class DatabaseTests(unittest.TestCase):
         first_id, first_snapshot = self.db.save_browser_capture(
             title="Two Sum", platform="LeetCode", url="https://leetcode.com/problems/two-sum/",
             language="Python", statement="Find two numbers", code="class Solution: pass",
+            statement_images=[{"src": "https://assets.leetcode.com/example.png", "alt": "Example"}],
         )
         second_id, second_snapshot = self.db.save_browser_capture(
             title="1. Two Sum", platform="LeetCode", url="https://leetcode.com/problems/two-sum/",
@@ -44,6 +45,7 @@ class DatabaseTests(unittest.TestCase):
         self.assertEqual(first_id, second_id)
         self.assertGreater(second_snapshot, first_snapshot)
         self.assertIn("twoSum", self.db.latest_snapshot(first_id)["code"])
+        self.assertIn("example.png", self.db.problem_detail(first_id)["problem"]["statement_images"])
 
     def test_library_and_problem_detail(self):
         problem_id, _ = self.db.save_browser_capture(

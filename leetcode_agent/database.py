@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+import json
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -16,6 +17,7 @@ class Problem:
     url: str
     language: str
     statement: str
+    statement_images: str
     learner_thoughts: str
     status: str
     hint_level: int
@@ -30,6 +32,7 @@ CREATE TABLE IF NOT EXISTS problems (
     url TEXT NOT NULL DEFAULT '',
     language TEXT NOT NULL DEFAULT '',
     statement TEXT NOT NULL DEFAULT '',
+    statement_images TEXT NOT NULL DEFAULT '[]',
     learner_thoughts TEXT NOT NULL DEFAULT '',
     status TEXT NOT NULL DEFAULT 'learning',
     hint_level INTEGER NOT NULL DEFAULT 0,
@@ -72,6 +75,14 @@ CREATE TABLE IF NOT EXISTS recaps (
     created_at TEXT NOT NULL,
     FOREIGN KEY(problem_id) REFERENCES problems(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS coach_outputs (
+    problem_id INTEGER NOT NULL,
+    module TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(problem_id, module),
+    FOREIGN KEY(problem_id) REFERENCES problems(id) ON DELETE CASCADE
+);
 """
 
 
@@ -95,6 +106,17 @@ class Database:
     def initialize(self) -> None:
         with self.connect() as connection:
             connection.executescript(SCHEMA)
+            columns = {row["name"] for row in connection.execute("PRAGMA table_info(problems)")}
+            if "statement_images" not in columns:
+                connection.execute("ALTER TABLE problems ADD COLUMN statement_images TEXT NOT NULL DEFAULT '[]'")
+            connection.execute(
+                """INSERT OR IGNORE INTO coach_outputs (problem_id, module, content, created_at)
+                SELECT m.problem_id, substr(m.mode, 10), m.content, m.created_at
+                FROM messages m
+                WHERE m.role = 'assistant' AND m.mode LIKE 'coach-v2-%'
+                  AND m.id = (SELECT MAX(m2.id) FROM messages m2
+                    WHERE m2.problem_id = m.problem_id AND m2.mode = m.mode AND m2.role = 'assistant')"""
+            )
 
     def add_problem(
         self,
@@ -124,9 +146,11 @@ class Database:
         language: str,
         statement: str,
         code: str,
+        statement_images: list[dict[str, str]] | None = None,
         submission_status: str = "",
     ) -> tuple[int, int]:
         now = datetime.now().isoformat(timespec="seconds")
+        images_json = json.dumps(statement_images or [], ensure_ascii=False)
         with self.connect() as connection:
             row = connection.execute(
                 "SELECT id FROM problems WHERE url = ? AND url <> '' ORDER BY id LIMIT 1", (url,)
@@ -135,15 +159,16 @@ class Database:
                 problem_id = int(row["id"])
                 connection.execute(
                     """UPDATE problems SET title = ?, platform = ?, language = ?, statement = ?,
+                    statement_images = CASE WHEN ? = '[]' THEN statement_images ELSE ? END,
                     updated_at = ? WHERE id = ?""",
-                    (title, platform, language, statement, now, problem_id),
+                    (title, platform, language, statement, images_json, images_json, now, problem_id),
                 )
             else:
                 cursor = connection.execute(
                     """INSERT INTO problems
-                    (title, platform, url, language, statement, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    (title, platform, url, language, statement, now, now),
+                    (title, platform, url, language, statement, statement_images, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (title, platform, url, language, statement, images_json, now, now),
                 )
                 problem_id = int(cursor.lastrowid)
             cursor = connection.execute(
@@ -249,6 +274,24 @@ class Database:
                 (problem_id, source_snapshot_id, content, datetime.now().isoformat(timespec="seconds")),
             )
 
+    def get_coach_output(self, problem_id: int, module: str) -> str | None:
+        with self.connect() as connection:
+            row = connection.execute(
+                "SELECT content FROM coach_outputs WHERE problem_id = ? AND module = ?",
+                (problem_id, module),
+            ).fetchone()
+        return str(row["content"]) if row else None
+
+    def save_coach_output(self, problem_id: int, module: str, content: str) -> None:
+        with self.connect() as connection:
+            connection.execute(
+                """INSERT INTO coach_outputs (problem_id, module, content, created_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(problem_id, module) DO UPDATE SET
+                    content = excluded.content, created_at = excluded.created_at""",
+                (problem_id, module, content, datetime.now().isoformat(timespec="seconds")),
+            )
+
     def get_problem(self, problem_id: int) -> Problem | None:
         with self.connect() as connection:
             row = connection.execute("SELECT * FROM problems WHERE id = ?", (problem_id,)).fetchone()
@@ -333,7 +376,7 @@ class Database:
     def _to_problem(row: sqlite3.Row) -> Problem:
         return Problem(
             id=row["id"], title=row["title"], platform=row["platform"], url=row["url"],
-            language=row["language"], statement=row["statement"],
+            language=row["language"], statement=row["statement"], statement_images=row["statement_images"],
             learner_thoughts=row["learner_thoughts"], status=row["status"],
             hint_level=row["hint_level"], next_review=row["next_review"],
         )
